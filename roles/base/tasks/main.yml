@@ -1,0 +1,11 @@
+---
+- name: Install base OS package groups
+  become: true
+  ansible.builtin.dnf5:
+    name:
+      - '@fonts'
+      - '@hardware-support'
+      - '@networkmanager-submodules'
+      - '@standard'
+      - '@base-graphical'
+    state: present

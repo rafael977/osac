@@ -1,0 +1,84 @@
+---
+- name: Install Terra repository signing key
+  become: true
+  ansible.builtin.get_url:
+    url: "https://repos.fyralabs.com/terra{{ ansible_facts.distribution_major_version }}/key.asc"
+    dest: "/etc/pki/rpm-gpg/RPM-GPG-KEY-terra-{{ ansible_facts.distribution_major_version }}"
+    mode: '0644'
+  register: terra_key
+
+- name: Add Terra repository
+  become: true
+  ansible.builtin.yum_repository:
+    name: terra
+    description: Terra $releasever
+    baseurl: https://repos.fyralabs.com/terra$releasever
+    enabled: true
+    gpgcheck: true
+    repo_gpgcheck: true
+    gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-terra-$releasever
+    state: present
+  register: terra_repository
+
+- name: Install Noctalia desktop packages
+  become: true
+  ansible.builtin.dnf5:
+    name:
+      - umbriel
+      - noctalia
+      - noctalia-greeter
+      - greetd
+      - greetd-selinux
+      - luciole
+      - ghostty
+      - pipewire
+      - pipewire-pulseaudio
+      - wireplumber
+      - polkit
+      - NetworkManager
+      - bluez
+      - upower
+      - wl-clipboard
+      - xdg-desktop-portal
+      - xdg-desktop-portal-gtk
+      - xdg-desktop-portal-umbriel
+      - xorg-x11-server-Xwayland
+      - sound-theme-freedesktop
+      - gvfs
+      - gvfs-smb
+    state: present
+  register: noctalia_packages
+  when: not (ansible_check_mode and (terra_key.changed or terra_repository.changed))
+
+- name: Configure Noctalia as the greetd greeter
+  become: true
+  community.general.ini_file:
+    path: /etc/greetd/config.toml
+    section: default_session
+    option: "{{ item.key }}"
+    value: '"{{ item.value }}"'
+    create: false
+    backup: true
+  loop:
+    - key: command
+      value: /usr/bin/noctalia-greeter-session
+    - key: user
+      value: greetd
+  when: not (ansible_check_mode and (terra_key.changed or terra_repository.changed or noctalia_packages.changed))
+
+- name: Enable greetd as the display manager
+  become: true
+  ansible.builtin.systemd_service:
+    name: greetd.service
+    enabled: true
+    force: true
+    daemon_reload: true
+  when: not (ansible_check_mode and (terra_key.changed or terra_repository.changed or noctalia_packages.changed))
+
+- name: Set graphical target as the default boot target
+  become: true
+  ansible.builtin.file:
+    src: /usr/lib/systemd/system/graphical.target
+    path: /etc/systemd/system/default.target
+    state: link
+    force: true

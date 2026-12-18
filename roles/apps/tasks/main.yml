@@ -1,0 +1,27 @@
+---
+- name: Install Flatpak
+  become: true
+  ansible.builtin.dnf5:
+    name: flatpak
+    state: present
+  register: flatpak_install
+
+- name: Add Flathub repository
+  become: true
+  community.general.flatpak_remote:
+    name: flathub
+    flatpakrepo_url: https://dl.flathub.org/repo/flathub.flatpakrepo
+    method: system
+    state: present
+  register: flathub_remote
+  when: not (ansible_check_mode and flatpak_install.changed)
+
+- name: Install Flatpak applications
+  become: true
+  community.general.flatpak:
+    name:
+      - org.mozilla.firefox
+    remote: flathub
+    method: system
+    state: present
+  when: not (ansible_check_mode and (flatpak_install.changed or flathub_remote.changed))

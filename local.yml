@@ -1,0 +1,13 @@
+---
+- name: Configure local machine
+  hosts: localhost
+
+  roles:
+    - role: base
+      tags: [base]
+
+    - role: noctalia
+      tags: [never, noctalia]
+
+    - role: apps
+      tags: [apps]
